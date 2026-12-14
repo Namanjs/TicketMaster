@@ -78,7 +78,7 @@ UserSchema.methods.generateAccessToken = function(): string {
 UserSchema.methods.generateRefreshToken = function(): string {
     type StringValue = `${number}${'s' | 'm' | 'h' | 'd' | 'w' | 'y'}`;
 
-    const expiry = (process.env.ACCESS_TOKEN_EXPIRY || "1d") as StringValue;
+    const expiry = (process.env.REFRESH_TOKEN_EXPIRY || "1d") as StringValue;
 
     const options: SignOptions = {
         expiresIn: expiry

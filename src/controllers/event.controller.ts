@@ -51,7 +51,7 @@ const getAllEvent = asyncHandler(async (req: Request, res: Response) => {
         }
     })
     .sort({ date: 1 })
-    .select("name date price totalCapacity availableTickets -_id");
+    .select("name date price totalCapacity availableTickets");
 
     return res.status(200).json(
         new ApiResponse(200, upcomingEvents, "Upcoming events fetched successfully.")

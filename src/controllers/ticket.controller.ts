@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Request, Response } from "express";
 import mongoose from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -16,64 +17,32 @@ const buyTicket = asyncHandler(async (req: Request, res: Response) => {
         throw new ApiError(401, "Unauthorized");
     }
 
-    const session = await mongoose.startSession();
-    session.startTransaction({
-        readConcern: { level: "snapshot" },
-        writeConcern: { w: "majority" }
-    });
-
     try {
-        const event = await Event.findById(eventId).session(session);
-
-        if (!event) {
-            throw new ApiError(400, "Event does not exist.");
-        }
-
-        if (event.availableTickets < 1) {
-            throw new ApiError(400, "Sold Out.");
-        }
-
-        const ticket = await Ticket.create([{
-            eventId: eventId,
-            userId: userId,
-            ticketCode: `TKT-${Date.now()}-${Math.floor(Math.random() * 1000)}`, purchasePrice: event.price,
-            status: Status.VALID,
-            idempotencyKey: idempotencyKey,
-            createdAt: Date.now()
-        }], { session });
-
-        const updateEvent = await Event.findByIdAndUpdate(
-            eventId,
-            {
-                $inc: {
-                    availableTickets: -1
-                }
-            },
-            {
-                new: true,
-                session: session
+        const ticket = await mongoose.connection.transaction(async (session) => {
+            const event = await Event.findOneAndUpdate(
+                { _id: eventId, availableTickets: { $gt: 0 } },
+                { $inc: { availableTickets: -1 } },
+                { session, new: true }
+            );
+            if (!event) {
+                const exists = await Event.exists({ _id: eventId }).session(session);
+                throw exists ? new ApiError(409, "Sold Out.") : new ApiError(404, "Event does not exist.");
             }
-        );
 
-        if (!updateEvent) {
-            throw new ApiError(500, "Error while updating event information.")
-        }
+            return Ticket.create([{
+                eventId, userId, idempotencyKey,
+                ticketCode: `TKT-${randomUUID()}`,
+                purchasePrice: event.price,
+                status: Status.VALID
+            }], { session });
+        }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
 
-        await session.commitTransaction();
-
-        return res.status(201).json(
-            new ApiResponse(201, ticket, "Ticket successfully created.")
-        )
-    } catch (error: any) {
-        await session.abortTransaction();
-
-        if (error.code === 11000) {
+        return res.status(201).json(new ApiResponse(201, ticket, "Ticket successfully created."));
+    } catch (error) {
+        if (error instanceof mongoose.mongo.MongoServerError && error.code === 11000) {
             throw new ApiError(409, "This transaction has already been processed");
-        };
-
+        }
         throw error;
-    } finally {
-        session.endSession()
     }
 });
 

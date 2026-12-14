@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { Request, Response, NextFunction } from "express";
 import { ApiError } from "../utils/ApiError.js";
 
@@ -7,7 +8,7 @@ const errorHandler = (
   res: Response,
   next: NextFunction
 ) => {
-  let error = err;
+  let error = err instanceof ZodError ? new ApiError(400, "Invalid request", err.issues) : err;
 
   if (!(error instanceof ApiError)) {
     const statusCode = error.statusCode || 500;

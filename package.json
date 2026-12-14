@@ -1,11 +1,11 @@
 {
-  "name": "url-shortner",
+  "name": "ticketmaster-lite",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "dist/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "tsx --env-file=.env src/index.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "start": "tsx src/index.ts",
     "build": "tsc"
   },
   "keywords": [],
